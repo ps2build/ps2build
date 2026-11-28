@@ -62,7 +62,7 @@ jobs:
       - name: Build this commit's own ps2build
         run: go build -o /tmp/ps2build-new ./cmd/ps2build
 
-      - uses: ps2build/setup-sdk@main
+      - uses: ps2build/setup-sdk@aa8619b0ee7f611b5497cba7aab1c054ad0f738b
         with:
           ps2dev: /opt/ps2dev
 
