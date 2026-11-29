@@ -11,11 +11,11 @@ import (
 )
 
 func TestApplyLayer_MergesTierWithoutWipingSiblingTier(t *testing.T) {
-	ps2dev := t.TempDir()
+	sdkRoot := t.TempDir()
 
 	// Pre-existing content from an earlier, separate component apply
 	// (sdk-core) - must survive applying sdk-world's own zip.
-	corePath := filepath.Join(ps2dev, "packages", "core", "loadcore", "include", "loadcore.h")
+	corePath := filepath.Join(sdkRoot, "packages", "core", "loadcore", "include", "loadcore.h")
 	if err := os.MkdirAll(filepath.Dir(corePath), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestApplyLayer_MergesTierWithoutWipingSiblingTier(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if err := applyLayer(ps2dev, "sdk-world", releaseAsset{Name: "sdk-world.zip", BrowserDownloadURL: server.URL, Digest: digestOf(zipData)}); err != nil {
+	if err := applyLayer(sdkRoot, "sdk-world", releaseAsset{Name: "sdk-world.zip", BrowserDownloadURL: server.URL, Digest: digestOf(zipData)}); err != nil {
 		t.Fatalf("applyLayer failed: %v", err)
 	}
 
@@ -45,16 +45,16 @@ func TestApplyLayer_MergesTierWithoutWipingSiblingTier(t *testing.T) {
 
 	// sdk-world's own content must have landed at packages/world, not
 	// a bare top-level "world" sibling of packages/.
-	worldPath := filepath.Join(ps2dev, "packages", "world", "gskit", "include", "gsKit.h")
+	worldPath := filepath.Join(sdkRoot, "packages", "world", "gskit", "include", "gsKit.h")
 	if _, err := os.Stat(worldPath); err != nil {
 		t.Fatalf("expected %s to exist after applyLayer: %v", worldPath, err)
 	}
-	if _, err := os.Stat(filepath.Join(ps2dev, "world")); err == nil {
+	if _, err := os.Stat(filepath.Join(sdkRoot, "world")); err == nil {
 		t.Fatal("a bare top-level world/ directory was created - the exact bug this test guards against")
 	}
 
 	c := component{Name: "sdk-world", Tier: "world", Test: filepath.Join("packages", "world")}
-	if !componentInstalled(ps2dev, c) {
+	if !componentInstalled(sdkRoot, c) {
 		t.Fatal("componentInstalled reports sdk-world missing after a real applyLayer - update would redownload every single run")
 	}
 }
@@ -94,9 +94,9 @@ func TestRemoveAsideDeletesOldAndPIDSuffixedLeftovers(t *testing.T) {
 }
 
 func TestApplyLayer_OggZipLandsBesideSDKWorld(t *testing.T) {
-	ps2dev := t.TempDir()
+	sdkRoot := t.TempDir()
 
-	gskit := filepath.Join(ps2dev, "packages", "world", "gskit", "include", "gsKit.h")
+	gskit := filepath.Join(sdkRoot, "packages", "world", "gskit", "include", "gsKit.h")
 	if err := os.MkdirAll(filepath.Dir(gskit), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -114,18 +114,18 @@ func TestApplyLayer_OggZipLandsBesideSDKWorld(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if err := applyLayer(ps2dev, "ogg", releaseAsset{Name: "ogg.zip", BrowserDownloadURL: server.URL, Digest: digestOf(zipData)}); err != nil {
+	if err := applyLayer(sdkRoot, "ogg", releaseAsset{Name: "ogg.zip", BrowserDownloadURL: server.URL, Digest: digestOf(zipData)}); err != nil {
 		t.Fatalf("applyLayer failed: %v", err)
 	}
 	if _, err := os.Stat(gskit); err != nil {
 		t.Fatalf("sdk-world content was wiped by applying ogg's zip: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(ps2dev, "packages", "world", "ogg", "lib", "libogg.a")); err != nil {
+	if _, err := os.Stat(filepath.Join(sdkRoot, "packages", "world", "ogg", "lib", "libogg.a")); err != nil {
 		t.Fatalf("ogg did not land at packages/world/ogg: %v", err)
 	}
 
 	c, _ := findComponent("ogg")
-	if !componentInstalled(ps2dev, c) {
+	if !componentInstalled(sdkRoot, c) {
 		t.Fatal("componentInstalled reports ogg missing after applyLayer - a bare update would never keep it current")
 	}
 }

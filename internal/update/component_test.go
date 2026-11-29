@@ -8,66 +8,66 @@ import (
 )
 
 func TestComponentInstalled_MissingToolFileNotReportedPresent(t *testing.T) {
-	ps2dev := t.TempDir()
+	sdkRoot := t.TempDir()
 	c := component{Name: "bin2c", AssetSuffix: ".exe", Test: "tools/bin2c.exe"}
 
-	if componentInstalled(ps2dev, c) {
+	if componentInstalled(sdkRoot, c) {
 		t.Fatal("componentInstalled reported bin2c present with nothing on disk at all")
 	}
 
-	toolDir := filepath.Join(ps2dev, "tools")
+	toolDir := filepath.Join(sdkRoot, "tools")
 	if err := os.MkdirAll(toolDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(toolDir, "bin2c.exe"), []byte("stub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if !componentInstalled(ps2dev, c) {
+	if !componentInstalled(sdkRoot, c) {
 		t.Fatal("componentInstalled reported bin2c missing after the file was created")
 	}
 
 	if err := os.Remove(filepath.Join(toolDir, "bin2c.exe")); err != nil {
 		t.Fatal(err)
 	}
-	if componentInstalled(ps2dev, c) {
+	if componentInstalled(sdkRoot, c) {
 		t.Fatal("componentInstalled reported bin2c present after the file was deleted")
 	}
 }
 
 func TestComponentInstalled_ZipBasedTool(t *testing.T) {
-	ps2dev := t.TempDir()
+	sdkRoot := t.TempDir()
 	c := component{Name: "ninja", AssetSuffix: ".zip", Test: "tools/ninja.exe"}
 
-	if componentInstalled(ps2dev, c) {
+	if componentInstalled(sdkRoot, c) {
 		t.Fatal("componentInstalled reported ninja present with no tools dir at all")
 	}
 
-	toolDir := filepath.Join(ps2dev, "tools")
+	toolDir := filepath.Join(sdkRoot, "tools")
 	if err := os.MkdirAll(toolDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if componentInstalled(ps2dev, c) {
+	if componentInstalled(sdkRoot, c) {
 		t.Fatal("componentInstalled reported ninja present with an empty tools dir")
 	}
 
 	if err := os.WriteFile(filepath.Join(toolDir, "ninja.exe"), []byte("stub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if !componentInstalled(ps2dev, c) {
+	if !componentInstalled(sdkRoot, c) {
 		t.Fatal("componentInstalled reported ninja missing once the tools dir had content")
 	}
 }
 
 func TestComponentInstalled_Toolchain(t *testing.T) {
-	ps2dev := t.TempDir()
+	sdkRoot := t.TempDir()
 	c := component{Name: "toolchain", Test: "toolchain/ee"}
 
-	if componentInstalled(ps2dev, c) {
+	if componentInstalled(sdkRoot, c) {
 		t.Fatal("componentInstalled reported toolchain present with nothing on disk")
 	}
 
 	for _, name := range []string{"ee", "iop", "dvp"} {
-		dir := filepath.Join(ps2dev, "toolchain", name, "bin")
+		dir := filepath.Join(sdkRoot, "toolchain", name, "bin")
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -75,7 +75,7 @@ func TestComponentInstalled_Toolchain(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !componentInstalled(ps2dev, c) {
+	if !componentInstalled(sdkRoot, c) {
 		t.Fatal("componentInstalled reported toolchain missing once ee/iop/dvp all had content")
 	}
 }
@@ -124,18 +124,18 @@ func TestRequireFreshTarget_RejectsExistingPackages(t *testing.T) {
 }
 
 func TestComponentInstalled_SDKTier(t *testing.T) {
-	ps2dev := t.TempDir()
+	sdkRoot := t.TempDir()
 	c := component{Name: "sdk-core", Tier: "core", Test: "packages/core"}
 
-	if componentInstalled(ps2dev, c) {
+	if componentInstalled(sdkRoot, c) {
 		t.Fatal("componentInstalled reported sdk-core present with no packages dir")
 	}
 
-	pkgDir := filepath.Join(ps2dev, "packages", "core", "loadcore")
+	pkgDir := filepath.Join(sdkRoot, "packages", "core", "loadcore")
 	if err := os.MkdirAll(pkgDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if !componentInstalled(ps2dev, c) {
+	if !componentInstalled(sdkRoot, c) {
 		t.Fatal("componentInstalled reported sdk-core missing once packages/core had a package dir")
 	}
 }
@@ -241,12 +241,12 @@ func TestDefaultTargets_OggVorbisOnlyOnceInstalled(t *testing.T) {
 		return false
 	}
 
-	ps2dev := t.TempDir()
+	sdkRoot := t.TempDir()
 	// sdk-world on its own must not make ogg or vorbis look installed.
-	if err := os.MkdirAll(filepath.Join(ps2dev, "packages", "world", "gskit"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(sdkRoot, "packages", "world", "gskit"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	targets := defaultTargets(ps2dev)
+	targets := defaultTargets(sdkRoot)
 	for _, name := range []string{"ogg", "vorbis"} {
 		if has(targets, name) {
 			t.Errorf("bare update would install %s, which was never installed by name", name)
@@ -256,10 +256,10 @@ func TestDefaultTargets_OggVorbisOnlyOnceInstalled(t *testing.T) {
 		t.Error("bare update dropped sdk-world")
 	}
 
-	if err := os.MkdirAll(filepath.Join(ps2dev, "packages", "world", "ogg", "lib"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(sdkRoot, "packages", "world", "ogg", "lib"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	targets = defaultTargets(ps2dev)
+	targets = defaultTargets(sdkRoot)
 	if !has(targets, "ogg") {
 		t.Error("bare update skips ogg after it was installed - it would never be kept current")
 	}
@@ -285,5 +285,26 @@ func TestComponents_ListsEveryComponentWithItsOptionalFlag(t *testing.T) {
 	}
 	if got := strings.Join(optional, ","); got != "llvm-toolchain,ogg,vorbis" {
 		t.Errorf("optional components = %s, want llvm-toolchain,ogg,vorbis", got)
+	}
+}
+
+func TestComponentInstalled_AcceptsOldTestPath(t *testing.T) {
+	c := component{Name: "cmake", Test: filepath.Join("cmake", "new.cmake"), OldTest: filepath.Join("cmake", "old.cmake")}
+
+	for _, present := range []string{"new.cmake", "old.cmake"} {
+		sdkRoot := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(sdkRoot, "cmake"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(sdkRoot, "cmake", present), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if !componentInstalled(sdkRoot, c) {
+			t.Errorf("componentInstalled = false with only %s present", present)
+		}
+	}
+
+	if componentInstalled(t.TempDir(), c) {
+		t.Error("componentInstalled = true in an empty SDK folder")
 	}
 }

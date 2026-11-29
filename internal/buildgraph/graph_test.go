@@ -92,8 +92,8 @@ func TestEECompileFlags(t *testing.T) {
 	})
 
 	t.Run("pkgIncludeDirs appended as -I, already absolute", func(t *testing.T) {
-		got := eeCompileFlags(testGraph(), config.Target{Opt: "-O2"}, testProjectRoot, []string{"/ps2dev/packages/world/wavekit/include"})
-		if !slices.Contains(got, "-I/ps2dev/packages/world/wavekit/include") {
+		got := eeCompileFlags(testGraph(), config.Target{Opt: "-O2"}, testProjectRoot, []string{"/sdk/packages/world/wavekit/include"})
+		if !slices.Contains(got, "-I/sdk/packages/world/wavekit/include") {
 			t.Errorf("eeCompileFlags() = %v, want it to contain the package include dir", got)
 		}
 	})

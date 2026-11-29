@@ -17,7 +17,7 @@ import (
 const (
 	projectRootPlaceholder = "<PROJECT_ROOT>"
 	outDirPlaceholder      = "<OUT_DIR>"
-	ps2devPlaceholder      = "<PS2DEV>"
+	sdkPlaceholder         = "<SDK>"
 )
 
 var fixtures = []string{"simple-ee", "simple-iop", "embed-irx", "embed-irx-ee", "overrides", "static-lib", "cxx-lib", "vu-microcode"}
@@ -27,12 +27,12 @@ func escapeNinjaColon(s string) string {
 }
 
 func TestGenerateGolden(t *testing.T) {
-	// The pipeline reads package.yaml and headers from disk, so PS2DEV must be a writable directory; redact maps it to a placeholder.
-	ps2devAbs, err := filepath.Abs(t.TempDir())
+	// The pipeline reads package.yaml and headers from disk, so the SDK folder must be a writable directory; redact maps it to a placeholder.
+	sdkRootAbs, err := filepath.Abs(t.TempDir())
 	if err != nil {
-		t.Fatalf("resolving ps2dev dir: %v", err)
+		t.Fatalf("resolving SDK folder: %v", err)
 	}
-	t.Cleanup(utils.SetSDKRootOverride(ps2devAbs))
+	t.Cleanup(utils.SetSDKRootOverride(sdkRootAbs))
 
 	oldExeSuffix := utils.ExeSuffixValue
 	utils.ExeSuffixValue = ""
@@ -40,7 +40,7 @@ func TestGenerateGolden(t *testing.T) {
 
 	test.SetupCommonIncludeDir()
 
-	llvmRoot := filepath.Join(ps2devAbs, "llvm-toolchain")
+	llvmRoot := filepath.Join(sdkRootAbs, "llvm-toolchain")
 	if err := os.MkdirAll(filepath.Join(llvmRoot, "ee", "bin"), 0o755); err != nil {
 		t.Fatalf("creating fake llvm toolchain: %v", err)
 	}
@@ -77,12 +77,12 @@ func TestGenerateGolden(t *testing.T) {
 				redact := func(s string) string {
 					s = strings.ReplaceAll(s, escapeNinjaColon(filepath.ToSlash(projectRootAbs)), projectRootPlaceholder)
 					s = strings.ReplaceAll(s, escapeNinjaColon(filepath.ToSlash(outDirAbs)), outDirPlaceholder)
-					s = strings.ReplaceAll(s, escapeNinjaColon(filepath.ToSlash(ps2devAbs)), ps2devPlaceholder)
+					s = strings.ReplaceAll(s, escapeNinjaColon(filepath.ToSlash(sdkRootAbs)), sdkPlaceholder)
 					s = strings.ReplaceAll(s, filepath.ToSlash(projectRootAbs), projectRootPlaceholder)
 					s = strings.ReplaceAll(s, filepath.ToSlash(outDirAbs), outDirPlaceholder)
-					s = strings.ReplaceAll(s, filepath.ToSlash(ps2devAbs), ps2devPlaceholder)
+					s = strings.ReplaceAll(s, filepath.ToSlash(sdkRootAbs), sdkPlaceholder)
 					s = strings.ReplaceAll(s, outDirAbs, outDirPlaceholder)
-					s = strings.ReplaceAll(s, ps2devAbs, ps2devPlaceholder)
+					s = strings.ReplaceAll(s, sdkRootAbs, sdkPlaceholder)
 					return s
 				}
 

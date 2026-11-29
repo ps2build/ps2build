@@ -19,8 +19,8 @@ var versionCmd = &cobra.Command{
 		fmt.Fprintf(out, "ps2build %s\n", version)
 		fmt.Fprint(out, thirdPartyNoticePointer)
 
-		ps2dev := utils.DetectSDKRoot()
-		v, err := versions.Load(ps2dev)
+		sdkRoot := utils.DetectSDKRoot()
+		v, err := versions.Load(sdkRoot)
 		if err != nil {
 			return nil
 		}
