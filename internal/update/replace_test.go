@@ -32,7 +32,7 @@ func TestApplyLayer_MergesTierWithoutWipingSiblingTier(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if err := applyLayer(ps2dev, "sdk-world", server.URL); err != nil {
+	if err := applyLayer(ps2dev, "sdk-world", releaseAsset{Name: "sdk-world.zip", BrowserDownloadURL: server.URL, Digest: digestOf(zipData)}); err != nil {
 		t.Fatalf("applyLayer failed: %v", err)
 	}
 
@@ -114,7 +114,7 @@ func TestApplyLayer_OggZipLandsBesideSDKWorld(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if err := applyLayer(ps2dev, "ogg", server.URL); err != nil {
+	if err := applyLayer(ps2dev, "ogg", releaseAsset{Name: "ogg.zip", BrowserDownloadURL: server.URL, Digest: digestOf(zipData)}); err != nil {
 		t.Fatalf("applyLayer failed: %v", err)
 	}
 	if _, err := os.Stat(gskit); err != nil {

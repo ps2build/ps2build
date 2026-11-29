@@ -12,8 +12,7 @@ import (
 // ps2dev-suite install.
 type component struct {
 	Name          string // matches the CLI's positional arg and versions.yaml's components key
-	Host          string // API host; "" defaults to github.com
-	Repo          string // "owner/name" on Host
+	Repo          string // "owner/name" on github.com
 	AssetPrefix   string
 	AssetSuffix   string
 	Tier          string // "core" | "world", kindSDKTier only
@@ -83,13 +82,18 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-func applyLayer(ps2dev, name, url string) error {
-	zipPath, err := downloadToTemp(name, url)
+func applyLayer(ps2dev, name string, asset releaseAsset) error {
+	zipPath, err := downloadToTemp(name, asset)
 	if err != nil {
 		return err
 	}
 	defer os.Remove(zipPath)
 
+	return installLayer(ps2dev, name, zipPath)
+}
+
+// installLayer unpacks the verified archive `zipPath` and puts its files in the SDK root as layer `name`.
+func installLayer(ps2dev, name, zipPath string) error {
 	staging := filepath.Join(ps2dev, ".update-staging", name)
 	if err := os.RemoveAll(staging); err != nil {
 		return fmt.Errorf("clearing old staging dir: %w", err)

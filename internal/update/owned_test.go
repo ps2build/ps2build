@@ -1,8 +1,8 @@
 package update
 
 import (
-	"archive/zip"
-	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -14,36 +14,41 @@ import (
 
 // release builds a layer zip holding the given files (paths relative to the sdk root) and serves it.
 type release struct {
-	srv   *httptest.Server
-	files map[string]string
-	code  int
-	raw   []byte // served instead of a zip when set
+	srv       *httptest.Server
+	files     map[string]string
+	code      int
+	raw       []byte // served instead of a zip when set
+	body      []byte // what asset() last built; served as is
+	onRequest func()
+}
+
+// asset builds the download body once, so that the served bytes match the returned digest.
+func (r *release) asset(t *testing.T) releaseAsset {
+	t.Helper()
+	r.body = r.raw
+	if r.body == nil {
+		r.body = buildZip(t, r.files)
+	}
+	return releaseAsset{Name: "layer.zip", BrowserDownloadURL: r.srv.URL, Digest: digestOf(r.body)}
+}
+
+func digestOf(body []byte) string {
+	sum := sha256.Sum256(body)
+	return sha256Prefix + hex.EncodeToString(sum[:])
 }
 
 func serve(t *testing.T, files map[string]string) *release {
 	t.Helper()
 	r := &release{files: files, code: http.StatusOK}
 	r.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if r.onRequest != nil {
+			r.onRequest()
+		}
 		if r.code != http.StatusOK {
 			http.Error(w, "nope", r.code)
 			return
 		}
-		if r.raw != nil {
-			w.Write(r.raw)
-			return
-		}
-		var buf bytes.Buffer
-		zw := zip.NewWriter(&buf)
-		for name, body := range r.files {
-			f, err := zw.Create(name)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			f.Write([]byte(body))
-		}
-		zw.Close()
-		w.Write(buf.Bytes())
+		w.Write(r.body)
 	}))
 	t.Cleanup(r.srv.Close)
 	return r
@@ -51,7 +56,7 @@ func serve(t *testing.T, files map[string]string) *release {
 
 func apply(t *testing.T, root, layer string, files map[string]string) error {
 	t.Helper()
-	return applyLayer(root, layer, serve(t, files).srv.URL)
+	return applyLayer(root, layer, serve(t, files).asset(t))
 }
 
 func mustApply(t *testing.T, root, layer string, files map[string]string) {
@@ -177,12 +182,12 @@ func TestApplyLayer_FailedDownloadLeavesInstallAndRecordAlone(t *testing.T) {
 
 	broken := serve(t, nil)
 	broken.code = http.StatusInternalServerError
-	if err := applyLayer(root, "sdk-core", broken.srv.URL); err == nil {
+	if err := applyLayer(root, "sdk-core", broken.asset(t)); err == nil {
 		t.Fatal("applyLayer succeeded against a failing download")
 	}
 	corrupt := serve(t, nil)
 	corrupt.raw = []byte("this is not a zip")
-	if err := applyLayer(root, "sdk-core", corrupt.srv.URL); err == nil {
+	if err := applyLayer(root, "sdk-core", corrupt.asset(t)); err == nil {
 		t.Fatal("applyLayer succeeded on a corrupt archive")
 	}
 
@@ -348,12 +353,13 @@ func TestApplySDKTier_RecordsEachLayerUnderItsOwnName(t *testing.T) {
 	root := t.TempDir()
 	gcc := serve(t, map[string]string{"packages/core/g.h": "g"})
 	llvm := serve(t, map[string]string{"packages-llvm/core/l.h": "l"})
-	rel := releaseInfo{TagName: "v1", Assets: []releaseAsset{
-		{Name: "sdk-core-v1-gcc.zip", BrowserDownloadURL: gcc.srv.URL},
-		{Name: "sdk-core-v1-llvm.zip", BrowserDownloadURL: llvm.srv.URL},
-	}}
+	tierRelease := func() releaseInfo {
+		gccAsset, llvmAsset := gcc.asset(t), llvm.asset(t)
+		gccAsset.Name, llvmAsset.Name = "sdk-core-v1-gcc.zip", "sdk-core-v1-llvm.zip"
+		return releaseInfo{TagName: "v1", Assets: []releaseAsset{gccAsset, llvmAsset}}
+	}
 	c := component{Name: "sdk-core", AssetPrefix: "sdk-core-", AssetSuffix: ".zip", Tier: "core"}
-	if err := applySDKTier(root, c, rel); err != nil {
+	if err := applySDKTier(root, c, tierRelease()); err != nil {
 		t.Fatal(err)
 	}
 	for layer, path := range map[string]string{"sdk-core": "packages/core/g.h", "sdk-core-llvm": "packages-llvm/core/l.h"} {
@@ -365,7 +371,7 @@ func TestApplySDKTier_RecordsEachLayerUnderItsOwnName(t *testing.T) {
 
 	// dropping a file from only the llvm half removes it from there and leaves the gcc half alone
 	llvm.files = map[string]string{"packages-llvm/core/new.h": "n"}
-	if err := applySDKTier(root, c, rel); err != nil {
+	if err := applySDKTier(root, c, tierRelease()); err != nil {
 		t.Fatal(err)
 	}
 	if exists(root, "packages-llvm/core/l.h") || !exists(root, "packages-llvm/core/new.h") || !exists(root, "packages/core/g.h") {
