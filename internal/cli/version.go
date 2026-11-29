@@ -12,7 +12,7 @@ import (
 
 var versionCmd = &cobra.Command{
 	Use:   "version",
-	Short: "Print ps2build's version, and the installed suite's component versions",
+	Short: "Print ps2build's version and the installed component versions",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		out := cmd.OutOrStdout()
@@ -25,7 +25,7 @@ var versionCmd = &cobra.Command{
 			return nil
 		}
 
-		fmt.Fprintf(out, "\nSDK suite: %s\n", v.Suite)
+		fmt.Fprint(out, "\nInstalled components:\n")
 		names := make([]string, 0, len(v.Components))
 		width := 0
 		for name := range v.Components {

@@ -181,8 +181,7 @@ ps2build mcp [--listen ADDR]
     streamable HTTP instead.
 
 ps2build version
-    Prints ps2build's version and the installed suite's component
-    versions.
+    Prints ps2build's version and the installed component versions.
 
 ps2build --version
     Prints just the ps2build version.`

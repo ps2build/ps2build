@@ -36,7 +36,7 @@ var updateCmd = &cobra.Command{
 			component = args[0]
 		}
 		if updateVersion != "" && component == "" {
-			return fmt.Errorf("--version requires a specific component, e.g. \"ps2build update sdk-world --version v2026.09.02.3\"")
+			return fmt.Errorf("--version requires a specific component, e.g. \"ps2build update sdk-world --version v1.0.0\"")
 		}
 
 		sdkRoot := utils.DetectSDKRoot()
