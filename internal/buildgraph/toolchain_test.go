@@ -10,7 +10,7 @@ import (
 )
 
 func TestResolveToolchainPaths(t *testing.T) {
-	t.Run("resolves a real toolchain under PS2DEV/PS2SDK", func(t *testing.T) {
+	t.Run("resolves a real toolchain under the SDK folder", func(t *testing.T) {
 		write(t, utils.SdkToolchainPath(path.Join("ee", "bin", utils.ExeSuffix(eeGCC))))
 		write(t, utils.SdkToolPath(utils.ExeSuffix("bin2c")))
 
@@ -37,7 +37,7 @@ func TestResolveToolchainPaths(t *testing.T) {
 		}
 	})
 
-	t.Run("iopfixup prefers PS2DEV/bin/tools over the legacy flat PS2SDK/bin", func(t *testing.T) {
+	t.Run("iopfixup prefers <sdk>/bin/tools over the legacy flat PS2SDK/bin", func(t *testing.T) {
 		write(t, utils.SdkToolPath(utils.ExeSuffix("iopfixup")))
 
 		paths := gccToolchain{}.Paths()

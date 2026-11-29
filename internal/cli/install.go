@@ -29,7 +29,7 @@ var installCmd = &cobra.Command{
 		if packagesRoot == "" {
 			packagesRoot = utils.InstallPackageRoot()
 			if packagesRoot == "" {
-				return fmt.Errorf("could not resolve $PS2DEV/packages - pass --packages explicitly")
+				return fmt.Errorf("could not resolve <sdk>/packages - pass --packages explicitly")
 			}
 		}
 
@@ -56,6 +56,6 @@ func init() {
 
 	addConfigFlag(installCmd, &installConfigPath)
 	installCmd.Flags().StringVarP(&installBuildOutDir, "out-dir", "o", "build", "build output directory (a scratch dir - not the packages destination)")
-	installCmd.Flags().StringVar(&installPackagesRoot, "packages", "", "destination packages root (default: $PS2DEV/packages, or $PS2DEV/packages-llvm with the llvm toolchain)")
+	installCmd.Flags().StringVar(&installPackagesRoot, "packages", "", "destination packages root (default: <sdk>/packages, or <sdk>/packages-llvm with the llvm toolchain)")
 	addToolchainFlag(installCmd, &installToolchain)
 }

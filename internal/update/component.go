@@ -9,7 +9,7 @@ import (
 )
 
 // component describes one independently-releasing piece of a
-// ps2dev-suite install.
+// ps2build SDK install.
 type component struct {
 	Name          string // matches the CLI's positional arg and versions.yaml's components key
 	Repo          string // "owner/name" on github.com
@@ -22,6 +22,8 @@ type component struct {
 	// DarwinSuffix covers macOS/arm64 only; there is no Intel Mac asset.
 	DarwinSuffix string
 	Test         string
+	// OldTest is the path that showed an install before a file of the component was renamed.
+	OldTest string
 	// Optional components are skipped by a bare "ps2build update" until they have been installed by name.
 	Optional    bool
 	SelfReplace bool // ps2build only - see applyPS2Build. Asset is a raw executable, not a zip.
@@ -34,7 +36,7 @@ var allComponents = []component{
 	{Name: "ninja", Repo: "ps2build/ninja", AssetPrefix: "ninja-", AssetSuffix: ".zip", WindowsSuffix: "-windows-amd64", LinuxSuffix: "-linux-amd64", DarwinSuffix: "-darwin-arm64", Test: filepath.Join("tools", utils.ExeSuffix("ninja"))},
 	{Name: "tools", Repo: "ps2build/tools", AssetPrefix: "tools-", AssetSuffix: ".zip", WindowsSuffix: "-windows-amd64", LinuxSuffix: "-linux-amd64", DarwinSuffix: "-darwin-arm64", Test: filepath.Join("tools", utils.ExeSuffix("bin2c"))},
 	{Name: "vcl", Repo: "ps2build/vcl", AssetPrefix: "vcl-", AssetSuffix: ".zip", WindowsSuffix: "-windows-amd64", LinuxSuffix: "-linux-amd64", DarwinSuffix: "-darwin-arm64", Test: filepath.Join("vcl", utils.ExeSuffix("vcl"))},
-	{Name: "cmake", Repo: "ps2build/cmake", AssetPrefix: "cmake-", AssetSuffix: ".zip", Test: filepath.Join("cmake", "ps2dev.cmake")},
+	{Name: "cmake", Repo: "ps2build/cmake", AssetPrefix: "cmake-", AssetSuffix: ".zip", Test: filepath.Join("cmake", "ps2-ee-gcc.cmake"), OldTest: filepath.Join("cmake", "ps2dev.cmake")},
 	{Name: "sdk-core", Repo: "ps2build/sdk-core", AssetPrefix: "sdk-core-", AssetSuffix: ".zip", Tier: "core", Test: filepath.Join("packages", "core")},
 	{Name: "sdk-world", Repo: "ps2build/sdk-world", AssetPrefix: "sdk-world-", AssetSuffix: ".zip", Tier: "world", Test: filepath.Join("packages", "world")},
 	{Name: "ogg", Repo: "ps2build/ogg", AssetPrefix: "ogg-", AssetSuffix: ".zip", Tier: "world", Test: filepath.Join("packages", "world", "ogg"), Optional: true},
@@ -73,8 +75,11 @@ func componentNames() []string {
 	return names
 }
 
-func componentInstalled(ps2dev string, c component) bool {
-	return fileExists(filepath.Join(ps2dev, c.Test))
+func componentInstalled(sdkRoot string, c component) bool {
+	if fileExists(filepath.Join(sdkRoot, c.Test)) {
+		return true
+	}
+	return c.OldTest != "" && fileExists(filepath.Join(sdkRoot, c.OldTest))
 }
 
 func fileExists(path string) bool {
@@ -82,19 +87,19 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-func applyLayer(ps2dev, name string, asset releaseAsset) error {
+func applyLayer(sdkRoot, name string, asset releaseAsset) error {
 	zipPath, err := downloadToTemp(name, asset)
 	if err != nil {
 		return err
 	}
 	defer os.Remove(zipPath)
 
-	return installLayer(ps2dev, name, zipPath)
+	return installLayer(sdkRoot, name, zipPath)
 }
 
 // installLayer unpacks the verified archive `zipPath` and puts its files in the SDK root as layer `name`.
-func installLayer(ps2dev, name, zipPath string) error {
-	staging := filepath.Join(ps2dev, ".update-staging", name)
+func installLayer(sdkRoot, name, zipPath string) error {
+	staging := filepath.Join(sdkRoot, ".update-staging", name)
 	if err := os.RemoveAll(staging); err != nil {
 		return fmt.Errorf("clearing old staging dir: %w", err)
 	}
@@ -106,7 +111,7 @@ func installLayer(ps2dev, name, zipPath string) error {
 	if err != nil {
 		return fmt.Errorf("listing the files of %s: %w", name, err)
 	}
-	previous, err := loadOwned(ps2dev, name)
+	previous, err := loadOwned(sdkRoot, name)
 	if err != nil {
 		previous = nil // an unreadable record is treated as none: nothing is removed
 	}
@@ -121,21 +126,21 @@ func installLayer(ps2dev, name, zipPath string) error {
 
 	for _, e := range entries {
 		if err := replacePath(
-			filepath.Join(ps2dev, e.Name()),
+			filepath.Join(sdkRoot, e.Name()),
 			filepath.Join(staging, e.Name()),
 		); err != nil {
 			return fmt.Errorf("replacing %s/%s: %w", name, e.Name(), err)
 		}
 	}
 
-	return recordLayer(ps2dev, owned, previous)
+	return recordLayer(sdkRoot, owned, previous)
 }
 
 // defaultTargets lists what a bare update touches: every component except optional ones not yet installed.
-func defaultTargets(ps2dev string) []component {
+func defaultTargets(sdkRoot string) []component {
 	var out []component
 	for _, c := range allComponents {
-		if c.Optional && !componentInstalled(ps2dev, c) {
+		if c.Optional && !componentInstalled(sdkRoot, c) {
 			continue
 		}
 		out = append(out, c)

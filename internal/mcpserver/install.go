@@ -14,7 +14,7 @@ import (
 type installProjectArgs struct {
 	Path         string `json:"path" jsonschema:"Path to a ps2.yaml or ps2workspace.yaml."`
 	OutDir       string `json:"out_dir,omitempty" jsonschema:"Scratch build output directory (not the packages destination). Defaults to 'build' next to the config file, matching the CLI's own default."`
-	PackagesRoot string `json:"packages_root,omitempty" jsonschema:"Destination packages root. Defaults to this server's own resolved $PS2DEV/packages."`
+	PackagesRoot string `json:"packages_root,omitempty" jsonschema:"Destination packages root. Defaults to this server's own resolved <sdk>/packages."`
 	Toolchain    string `json:"toolchain,omitempty" jsonschema:"Compiler toolchain to build with: gcc or llvm. Defaults to PS2BUILD_TOOLCHAIN, then the project file's toolchain: field, then gcc."`
 }
 
@@ -29,7 +29,7 @@ type installProjectResult struct {
 func registerInstallProject(s *mcp.Server, packageRoot string) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "install_project",
-		Description: "Build a project, then copy each member's package.yaml-declared artifacts into $PS2DEV/packages - the same as \"ps2build install\".",
+		Description: "Build a project, then copy each member's package.yaml-declared artifacts into <sdk>/packages - the same as \"ps2build install\".",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args installProjectArgs) (*mcp.CallToolResult, installProjectResult, error) {
 		outDir := defaultOutDir(args.Path, args.OutDir)
 		packagesRoot := args.PackagesRoot

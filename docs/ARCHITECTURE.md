@@ -22,10 +22,10 @@ UPDATE_GOLDEN=1 go test ./internal/generate/...
 |---|---|
 | `cmd/ps2build` | Entrypoint; delegates to `internal/cli`. |
 | `internal/cli` | Cobra command tree (`generate`, `build`, `install`, `update`, `version`, `init`, `schema`, `explain`, `mcp`). Flag parsing only. |
-| `internal/update` | Updates an installed ps2dev suite one component at a time, or bootstraps one. Components release independently. Staging lives inside `$PS2DEV` so the swap is a same-volume rename. ps2build is the only self-replacing component. |
+| `internal/update` | Updates a ps2build SDK install one component at a time, or bootstraps one. Components release independently. Staging lives inside the SDK folder so the swap is a same-volume rename. ps2build is the only self-replacing component. |
 | `internal/versions` | Reads and writes `versions.yaml`, the per-component version manifest. |
 | `internal/buildrun` | Locates and runs `ninja` against a generated build file. |
-| `internal/install` | Copies `package.yaml`-declared artifacts into `$PS2DEV/packages/<tier>/<name>`. |
+| `internal/install` | Copies `package.yaml`-declared artifacts into `<sdk>/packages/<tier>/<name>`. |
 | `internal/mcpserver` | MCP server (stdio, or streamable HTTP with `--listen`) exposing package queries, schema, validation, build and install. Only `build_project` and `install_project` have side effects. |
 | `internal/config` | `ps2.yaml` model: load, defaults, validation, environment resolution. |
 | `internal/buildgraph` | Single source of truth for toolchain invocation: flags, ordering, dependency resolution. |
@@ -41,23 +41,23 @@ UPDATE_GOLDEN=1 go test ./internal/generate/...
 
 ## Toolchains
 
-Two toolchains are supported: `gcc` (`$PS2DEV/toolchain`) and `llvm` (`$PS2DEV/llvm-toolchain`). Differences sit behind the `buildgraph.Toolchain` interface: flag assembly, tool paths, link driver, default libraries, linkfile. New toolchain-specific behavior is a new interface method implemented by both.
+Two toolchains are supported: `gcc` (`<sdk>/toolchain`) and `llvm` (`<sdk>/llvm-toolchain`). Differences sit behind the `buildgraph.Toolchain` interface: flag assembly, tool paths, link driver, default libraries, linkfile. New toolchain-specific behavior is a new interface method implemented by both.
 
 Selection precedence: `--toolchain`, `PS2BUILD_TOOLCHAIN`, `toolchain:` in `ps2.yaml` or `ps2workspace.yaml`, then `gcc`. `PS2BUILD_TOOLCHAIN_ROOT` points the llvm toolchain at a development tree. Each fixture has `golden/` (gcc) and `golden-llvm/` (llvm) outputs.
 
 ## Tool resolution
 
-Compilers and host tools resolve to absolute paths under `$PS2DEV/{ee,iop}/bin` and are stored in `Graph.ToolchainPaths`; the bare name is used only when nothing is found on disk. Generated builds therefore need no `PATH` setup, and `compile_commands.json` consumers do not depend on shell state.
+Compilers and host tools resolve to absolute paths under the folder of the selected toolchain (`<sdk>/toolchain` or `<sdk>/llvm-toolchain`) and are stored in `Graph.ToolchainPaths`; the bare name is used only when nothing is found on disk. Generated builds therefore need no `PATH` setup, and `compile_commands.json` consumers do not depend on shell state.
 
 `ps2build build` looks for `ninja` in `tools/` beside the executable, then beside the executable, then on `PATH`. `tools/` is never added to `PATH`, so a bundled ninja does not shadow a system one.
 
-`PS2SDK` defaults to `$PS2DEV/ps2sdk`; `PS2DEV` is the only required variable.
+The SDK folder is the directory that contains the ps2build executable. No environment variable selects it.
 
 ## VU sources
 
-`.vsm` sources (`ee` targets only) assemble with `dvp-as` from `$PS2DEV/tools`. `dvp-as` is a standalone assembler: `compileSource` drops the C compile flags and emits `dvp-as $in -o $out`, with no depfile. `compilerFor` in `internal/buildgraph/embed.go` is the single dispatch point for source type.
+`.vsm` sources (`ee` targets only) assemble with `dvp-as` from `<sdk>/tools`. `dvp-as` is a standalone assembler: `compileSource` drops the C compile flags and emits `dvp-as $in -o $out`, with no depfile. `compilerFor` in `internal/buildgraph/embed.go` is the single dispatch point for source type.
 
-`.vcl` sources (`ee` targets only) compile with `vcl` from `$PS2DEV/vcl`. Only `-I`, `-D` and `-U` options are forwarded. The rule uses a gcc-style depfile so `.include` edits trigger rebuilds.
+`.vcl` sources (`ee` targets only) compile with `vcl` from `<sdk>/vcl`. Only `-I`, `-D` and `-U` options are forwarded. The rule uses a gcc-style depfile so `.include` edits trigger rebuilds.
 
 Both keep their extension in the object name (`src/foo.vsm` becomes `obj/<target>/src/foo.vsm.o`) so a `.vsm` and a `.c` sharing a basename do not collide.
 

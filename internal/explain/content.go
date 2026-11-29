@@ -48,7 +48,7 @@ Typical workflow:
      scaffold one).
   2. Run "ps2build build" - generates build.ninja + compile_commands.json
      in the output directory (default: ./build), then invokes ninja.
-     Requires a real ps2dev-suite install; toolchain binaries resolve to
+     Requires a real ps2build SDK install; toolchain binaries resolve to
      absolute paths automatically, no PATH setup needed.
 
 A ps2workspace.yaml builds several projects (each its own directory with
@@ -149,7 +149,7 @@ ps2build generate [-c ps2.yaml] [-o build] [--toolchain gcc|llvm]
 
 ps2build install [-c ps2.yaml] [-o build] [--packages DIR] [--toolchain gcc|llvm]
     Builds, then copies each package's declared artifacts into
-    $PS2DEV/packages.
+    <sdk>/packages.
 
 ps2build validate [compile_commands.json]
     Checks a compile database for absolute paths, target triple, GCC-only
@@ -187,7 +187,7 @@ ps2build --version
     Prints just the ps2build version.`
 
 const envVars = `The SDK root is always the directory containing the running ps2build
-executable - true for any real ps2dev-suite install (that's what
+executable - true for any real ps2build SDK install (that's what
 "ps2build update" produces). There is no flag or environment variable
 to override it.
 

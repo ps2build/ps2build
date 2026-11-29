@@ -51,7 +51,7 @@ type releaseAsset struct {
 }
 
 // Run resolves and - unless opts.Check - applies the requested
-// component(s) against opts.PS2Dev, updating each independently.
+// component(s) against opts.SDKRoot, updating each independently.
 func Run(opts Options) (Result, error) {
 	sdkRoot := utils.DetectSDKRoot()
 
@@ -115,7 +115,7 @@ func requireFreshTarget(sdkRoot string) error {
 
 // updateOne resolves, and - unless check or already up to date -
 // downloads and applies, one component.
-func updateOne(ps2dev string, c component, previousTag, version string, check, force bool) (ComponentResult, error) {
+func updateOne(sdkRoot string, c component, previousTag, version string, check, force bool) (ComponentResult, error) {
 	release, err := fetchRelease(c.Repo, version)
 	if err != nil {
 		return ComponentResult{Name: c.Name, PreviousTag: previousTag}, err
@@ -128,7 +128,7 @@ func updateOne(ps2dev string, c component, previousTag, version string, check, f
 	if check {
 		return result, nil
 	}
-	if release.TagName == previousTag && !force && componentInstalled(ps2dev, c) {
+	if release.TagName == previousTag && !force && componentInstalled(sdkRoot, c) {
 		return result, nil
 	}
 
@@ -146,10 +146,10 @@ func updateOne(ps2dev string, c component, previousTag, version string, check, f
 		}
 		if platformSuffix == "" {
 			// No release asset for this platform; keep an existing install rather than failing the run.
-			if componentInstalled(ps2dev, c) {
+			if componentInstalled(sdkRoot, c) {
 				return ComponentResult{Name: c.Name, PreviousTag: previousTag, NewTag: previousTag}, nil
 			}
-			return result, fmt.Errorf("%s has no %s release yet - install it manually under %s", c.Name, runtime.GOOS, filepath.Join(ps2dev, c.Test))
+			return result, fmt.Errorf("%s has no %s release yet - install it manually under %s", c.Name, runtime.GOOS, filepath.Join(sdkRoot, c.Test))
 		}
 	}
 
@@ -157,7 +157,7 @@ func updateOne(ps2dev string, c component, previousTag, version string, check, f
 
 	var applyErr error
 	if c.Tier != "" {
-		applyErr = applySDKTier(ps2dev, c, release)
+		applyErr = applySDKTier(sdkRoot, c, release)
 	} else {
 		asset := findAsset(release, c.AssetPrefix, suffix)
 		if asset == nil {
@@ -166,14 +166,14 @@ func updateOne(ps2dev string, c component, previousTag, version string, check, f
 		if c.SelfReplace {
 			applyErr = applyPS2Build(*asset)
 		} else {
-			applyErr = applyLayer(ps2dev, c.Name, *asset)
+			applyErr = applyLayer(sdkRoot, c.Name, *asset)
 		}
 	}
 	if applyErr != nil {
 		return result, applyErr
 	}
 
-	if err := versions.SaveComponent(ps2dev, c.Name, release.TagName); err != nil {
+	if err := versions.SaveComponent(sdkRoot, c.Name, release.TagName); err != nil {
 		return result, fmt.Errorf("recording version: %w", err)
 	}
 
@@ -210,7 +210,7 @@ func fetchRelease(repo, version string) (releaseInfo, error) {
 
 // applySDKTier installs a tier release's gcc and llvm package sets. A release that predates the split ships one
 // unsuffixed zip holding both, which stands in for the gcc zip.
-func applySDKTier(ps2dev string, c component, rel releaseInfo) error {
+func applySDKTier(sdkRoot string, c component, rel releaseInfo) error {
 	gcc := findAsset(rel, c.AssetPrefix, "-gcc"+c.AssetSuffix)
 	if gcc == nil {
 		gcc = findUnsuffixedAsset(rel, c.AssetPrefix, c.AssetSuffix)
@@ -236,11 +236,11 @@ func applySDKTier(ps2dev string, c component, rel releaseInfo) error {
 		defer os.Remove(llvmZip)
 	}
 
-	if err := installLayer(ps2dev, c.Name, gccZip); err != nil {
+	if err := installLayer(sdkRoot, c.Name, gccZip); err != nil {
 		return err
 	}
 	if llvmZip != "" {
-		return installLayer(ps2dev, c.Name+"-llvm", llvmZip)
+		return installLayer(sdkRoot, c.Name+"-llvm", llvmZip)
 	}
 	return nil
 }
@@ -282,7 +282,7 @@ func downloadToTemp(label string, asset releaseAsset) (string, error) {
 		return "", fmt.Errorf("downloading %s: %s", url, resp.Status)
 	}
 
-	out, err := os.CreateTemp("", "ps2dev-update-*.zip")
+	out, err := os.CreateTemp("", "ps2build-update-*.zip")
 	if err != nil {
 		return "", err
 	}

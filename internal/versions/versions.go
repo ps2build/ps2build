@@ -14,8 +14,8 @@ type File struct {
 	Components map[string]string `yaml:"components"`
 }
 
-func Load(ps2dev string) (File, error) {
-	p := path.Join(ps2dev, "versions.yaml")
+func Load(sdkRoot string) (File, error) {
+	p := path.Join(sdkRoot, "versions.yaml")
 	data, err := os.ReadFile(p)
 	if err != nil {
 		return File{}, err
@@ -27,18 +27,18 @@ func Load(ps2dev string) (File, error) {
 	return f, nil
 }
 
-// Save writes f to <ps2dev>/versions.yaml verbatim, replacing whatever
+// Save writes f to <sdk>/versions.yaml verbatim, replacing whatever
 // was there.
-func Save(ps2dev string, f File) error {
+func Save(sdkRoot string, f File) error {
 	data, err := yaml.Marshal(f)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path.Join(ps2dev, "versions.yaml"), data, 0o644)
+	return os.WriteFile(path.Join(sdkRoot, "versions.yaml"), data, 0o644)
 }
 
-func SaveComponent(ps2dev, name, tag string) error {
-	f, err := Load(ps2dev)
+func SaveComponent(sdkRoot, name, tag string) error {
+	f, err := Load(sdkRoot)
 	if err != nil {
 		f = File{}
 	}
@@ -46,5 +46,5 @@ func SaveComponent(ps2dev, name, tag string) error {
 		f.Components = map[string]string{}
 	}
 	f.Components[name] = tag
-	return Save(ps2dev, f)
+	return Save(sdkRoot, f)
 }
