@@ -18,8 +18,9 @@ type manifestFile struct {
 type manifestEntry struct {
 	Tag    string `json:"tag"`
 	Assets []struct {
-		Name string `json:"name"`
-		URL  string `json:"url"`
+		Name   string `json:"name"`
+		URL    string `json:"url"`
+		SHA256 string `json:"sha256"`
 	} `json:"assets"`
 }
 
@@ -55,7 +56,11 @@ func latestFromManifest(repo string) (releaseInfo, bool) {
 	}
 	rel := releaseInfo{TagName: entry.Tag}
 	for _, a := range entry.Assets {
-		rel.Assets = append(rel.Assets, releaseAsset{Name: a.Name, BrowserDownloadURL: a.URL})
+		// A manifest written before the hashes were added: the caller asks the release API, which has them.
+		if a.SHA256 == "" {
+			return releaseInfo{}, false
+		}
+		rel.Assets = append(rel.Assets, releaseAsset{Name: a.Name, BrowserDownloadURL: a.URL, Digest: sha256Prefix + a.SHA256})
 	}
 	return rel, true
 }

@@ -48,6 +48,7 @@ type releaseInfo struct {
 type releaseAsset struct {
 	Name               string `json:"name"`
 	BrowserDownloadURL string `json:"browser_download_url"`
+	Digest             string `json:"digest"` // "sha256:<hex>"
 }
 
 // Run resolves and - unless opts.Check - applies the requested
@@ -164,9 +165,9 @@ func updateOne(ps2dev string, c component, previousTag, version string, check, f
 			return result, fmt.Errorf("no matching asset found on %s release %s", c.Name, release.TagName)
 		}
 		if c.SelfReplace {
-			applyErr = applyPS2Build(asset.BrowserDownloadURL)
+			applyErr = applyPS2Build(*asset)
 		} else {
-			applyErr = applyLayer(ps2dev, c.Name, asset.BrowserDownloadURL)
+			applyErr = applyLayer(ps2dev, c.Name, *asset)
 		}
 	}
 	if applyErr != nil {
@@ -230,11 +231,11 @@ func applySDKTier(ps2dev string, c component, rel releaseInfo) error {
 	if gcc == nil {
 		return fmt.Errorf("no matching asset found on %s release %s", c.Name, rel.TagName)
 	}
-	if err := applyLayer(ps2dev, c.Name, gcc.BrowserDownloadURL); err != nil {
+	if err := applyLayer(ps2dev, c.Name, *gcc); err != nil {
 		return err
 	}
 	if llvm := findAsset(rel, c.AssetPrefix, "-llvm"+c.AssetSuffix); llvm != nil {
-		return applyLayer(ps2dev, c.Name+"-llvm", llvm.BrowserDownloadURL)
+		return applyLayer(ps2dev, c.Name+"-llvm", *llvm)
 	}
 	return nil
 }
@@ -258,9 +259,15 @@ func findAsset(rel releaseInfo, prefix, suffix string) *releaseAsset {
 	return nil
 }
 
-// downloadToTemp downloads url to a new OS-temp file, rendering a
-// progress bar labeled with the given component name as it goes.
-func downloadToTemp(label, url string) (string, error) {
+// downloadToTemp downloads `asset` to a new OS-temp file and verifies its SHA-256. It renders a progress bar
+// labeled `label`.
+func downloadToTemp(label string, asset releaseAsset) (string, error) {
+	want, err := asset.expectedSHA256()
+	if err != nil {
+		return "", err
+	}
+
+	url := asset.BrowserDownloadURL
 	resp, err := http.Get(url)
 	if err != nil {
 		return "", fmt.Errorf("downloading %s: %w", url, err)
@@ -277,14 +284,24 @@ func downloadToTemp(label, url string) (string, error) {
 	defer out.Close()
 
 	pr := newProgressReader(resp.Body, label, resp.ContentLength)
-	if _, err := io.Copy(out, pr); err != nil {
+	if err := copyVerified(out, pr, asset.Name, want); err != nil {
+		out.Close()
 		os.Remove(out.Name())
-		return "", fmt.Errorf("saving download: %w", err)
+		return "", err
 	}
+
+	reportVerified(label, want)
 	return out.Name(), nil
 }
 
-func downloadToFile(label, url, dest string) error {
+// downloadToFile downloads `asset` to `dest` and verifies its SHA-256. The caller removes `dest` on an error.
+func downloadToFile(label string, asset releaseAsset, dest string) error {
+	want, err := asset.expectedSHA256()
+	if err != nil {
+		return err
+	}
+
+	url := asset.BrowserDownloadURL
 	resp, err := http.Get(url)
 	if err != nil {
 		return fmt.Errorf("downloading %s: %w", url, err)
@@ -301,8 +318,12 @@ func downloadToFile(label, url, dest string) error {
 	defer out.Close()
 
 	pr := newProgressReader(resp.Body, label, resp.ContentLength)
-	_, err = io.Copy(out, pr)
-	return err
+	if err := copyVerified(out, pr, asset.Name, want); err != nil {
+		return err
+	}
+
+	reportVerified(label, want)
+	return nil
 }
 
 // RemoveReplacedBinary deletes the ps2build.exe.old that a self-update on Windows leaves next to the new executable.
@@ -324,14 +345,14 @@ func removeAside(execPath string) {
 	}
 }
 
-func applyPS2Build(url string) error {
+func applyPS2Build(asset releaseAsset) error {
 	execPath, err := os.Executable()
 	if err != nil {
 		return fmt.Errorf("locating running ps2build: %w", err)
 	}
 
 	newPath := execPath + ".new"
-	if err := downloadToFile("ps2build", url, newPath); err != nil {
+	if err := downloadToFile("ps2build", asset, newPath); err != nil {
 		os.Remove(newPath)
 		return err
 	}

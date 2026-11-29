@@ -83,8 +83,8 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-func applyLayer(ps2dev, name, url string) error {
-	zipPath, err := downloadToTemp(name, url)
+func applyLayer(ps2dev, name string, asset releaseAsset) error {
+	zipPath, err := downloadToTemp(name, asset)
 	if err != nil {
 		return err
 	}
