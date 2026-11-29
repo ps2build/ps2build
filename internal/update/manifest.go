@@ -60,7 +60,7 @@ func latestFromManifest(repo string) (releaseInfo, bool) {
 		if a.SHA256 == "" {
 			return releaseInfo{}, false
 		}
-		rel.Assets = append(rel.Assets, releaseAsset{Name: a.Name, BrowserDownloadURL: a.URL, Digest: sha256Prefix + a.SHA256})
+		rel.Assets = append(rel.Assets, releaseAsset{Name: a.Name, BrowserDownloadURL: a.URL, Digest: sha256Prefix + a.SHA256, FromManifest: true})
 	}
 	return rel, true
 }

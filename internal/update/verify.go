@@ -26,7 +26,7 @@ func (a releaseAsset) expectedSHA256() (string, error) {
 }
 
 // copyVerified copies `src` to `dst`. It fails if the copied bytes do not have the SHA-256 `want`.
-func copyVerified(dst io.Writer, src io.Reader, name, want string) error {
+func copyVerified(dst io.Writer, src io.Reader, asset releaseAsset, want string) error {
 	hash := sha256.New()
 	if _, err := io.Copy(io.MultiWriter(dst, hash), src); err != nil {
 		return fmt.Errorf("saving download: %w", err)
@@ -34,7 +34,11 @@ func copyVerified(dst io.Writer, src io.Reader, name, want string) error {
 
 	got := hex.EncodeToString(hash.Sum(nil))
 	if got != want {
-		return fmt.Errorf("%s failed verification: the release publishes SHA-256 %s, the download has %s", name, want, got)
+		source := "release"
+		if asset.FromManifest {
+			source = "release manifest"
+		}
+		return fmt.Errorf("%s failed verification: the %s lists SHA-256 %s, the download has %s", asset.Name, source, want, got)
 	}
 
 	return nil

@@ -15,8 +15,6 @@ import (
 	"github.com/ps2build/ps2build/internal/versions"
 )
 
-const defaultHost = "github.com"
-
 // Options configures Run.
 type Options struct {
 	SDKRoot   string
@@ -49,6 +47,7 @@ type releaseAsset struct {
 	Name               string `json:"name"`
 	BrowserDownloadURL string `json:"browser_download_url"`
 	Digest             string `json:"digest"` // "sha256:<hex>"
+	FromManifest       bool   `json:"-"`      // Digest came from the release manifest, not from the release itself
 }
 
 // Run resolves and - unless opts.Check - applies the requested
@@ -117,7 +116,7 @@ func requireFreshTarget(sdkRoot string) error {
 // updateOne resolves, and - unless check or already up to date -
 // downloads and applies, one component.
 func updateOne(ps2dev string, c component, previousTag, version string, check, force bool) (ComponentResult, error) {
-	release, err := fetchRelease(c.Host, c.Repo, version)
+	release, err := fetchRelease(c.Repo, version)
 	if err != nil {
 		return ComponentResult{Name: c.Name, PreviousTag: previousTag}, err
 	}
@@ -182,27 +181,15 @@ func updateOne(ps2dev string, c component, previousTag, version string, check, f
 	return result, nil
 }
 
-func fetchRelease(apiHost, repo, version string) (releaseInfo, error) {
+func fetchRelease(repo, version string) (releaseInfo, error) {
 	var url string
-	if apiHost == "" {
-		apiHost = defaultHost
-	}
-	if apiHost == "github.com" {
-		if version == "" || version == "latest" {
-			if rel, ok := latestFromManifest(repo); ok {
-				return rel, nil
-			}
-			url = fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", repo)
-		} else {
-			url = fmt.Sprintf("https://api.github.com/repos/%s/releases/tags/%s", repo, version)
+	if version == "" || version == "latest" {
+		if rel, ok := latestFromManifest(repo); ok {
+			return rel, nil
 		}
+		url = fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", repo)
 	} else {
-		h := apiHost
-		if version == "" || version == "latest" {
-			url = fmt.Sprintf("https://%s/api/v1/repos/%s/releases/latest", h, repo)
-		} else {
-			url = fmt.Sprintf("https://%s/api/v1/repos/%s/releases/tags/%s", h, repo, version)
-		}
+		url = fmt.Sprintf("https://api.github.com/repos/%s/releases/tags/%s", repo, version)
 	}
 
 	resp, err := http.Get(url)
@@ -231,11 +218,29 @@ func applySDKTier(ps2dev string, c component, rel releaseInfo) error {
 	if gcc == nil {
 		return fmt.Errorf("no matching asset found on %s release %s", c.Name, rel.TagName)
 	}
-	if err := applyLayer(ps2dev, c.Name, *gcc); err != nil {
+	llvm := findAsset(rel, c.AssetPrefix, "-llvm"+c.AssetSuffix)
+
+	// Both archives are downloaded and verified before either is installed, so a bad archive changes nothing.
+	gccZip, err := downloadToTemp(c.Name, *gcc)
+	if err != nil {
 		return err
 	}
-	if llvm := findAsset(rel, c.AssetPrefix, "-llvm"+c.AssetSuffix); llvm != nil {
-		return applyLayer(ps2dev, c.Name+"-llvm", *llvm)
+	defer os.Remove(gccZip)
+
+	llvmZip := ""
+	if llvm != nil {
+		llvmZip, err = downloadToTemp(c.Name+"-llvm", *llvm)
+		if err != nil {
+			return err
+		}
+		defer os.Remove(llvmZip)
+	}
+
+	if err := installLayer(ps2dev, c.Name, gccZip); err != nil {
+		return err
+	}
+	if llvmZip != "" {
+		return installLayer(ps2dev, c.Name+"-llvm", llvmZip)
 	}
 	return nil
 }
@@ -284,7 +289,7 @@ func downloadToTemp(label string, asset releaseAsset) (string, error) {
 	defer out.Close()
 
 	pr := newProgressReader(resp.Body, label, resp.ContentLength)
-	if err := copyVerified(out, pr, asset.Name, want); err != nil {
+	if err := copyVerified(out, pr, asset, want); err != nil {
 		out.Close()
 		os.Remove(out.Name())
 		return "", err
@@ -318,7 +323,7 @@ func downloadToFile(label string, asset releaseAsset, dest string) error {
 	defer out.Close()
 
 	pr := newProgressReader(resp.Body, label, resp.ContentLength)
-	if err := copyVerified(out, pr, asset.Name, want); err != nil {
+	if err := copyVerified(out, pr, asset, want); err != nil {
 		return err
 	}
 

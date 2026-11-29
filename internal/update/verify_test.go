@@ -101,3 +101,23 @@ func TestLatestFromManifest_CarriesHash(t *testing.T) {
 		t.Error("a manifest entry with an asset that has no hash was used")
 	}
 }
+
+func TestApplySDKTier_BadSecondArchiveChangesNothing(t *testing.T) {
+	root := t.TempDir()
+	gcc := serve(t, map[string]string{"packages/core/g.h": "new"})
+	llvm := serve(t, map[string]string{"packages-llvm/core/l.h": "new"})
+	gccAsset, llvmAsset := gcc.asset(t), llvm.asset(t)
+	gccAsset.Name, llvmAsset.Name = "sdk-core-v2-gcc.zip", "sdk-core-v2-llvm.zip"
+	llvmAsset.Digest = digestOf([]byte("another archive"))
+	llvmAsset.FromManifest = true
+	rel := releaseInfo{TagName: "v2", Assets: []releaseAsset{gccAsset, llvmAsset}}
+	c := component{Name: "sdk-core", AssetPrefix: "sdk-core-", AssetSuffix: ".zip", Tier: "core"}
+
+	err := applySDKTier(root, c, rel)
+	if err == nil || !strings.Contains(err.Error(), "the release manifest lists") {
+		t.Fatalf("applySDKTier = %v, want a verification failure that names the manifest", err)
+	}
+	if exists(root, "packages/core/g.h") || exists(root, "packages-llvm/core/l.h") {
+		t.Error("a tier with one bad archive was partly installed")
+	}
+}
