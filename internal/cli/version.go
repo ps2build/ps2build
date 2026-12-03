@@ -28,7 +28,8 @@ var versionCmd = &cobra.Command{
 			if errors.Is(err, fs.ErrNotExist) {
 				fmt.Fprintf(errOut, "ps2build: no versions.yaml in %s; no installed components recorded\n", sdkRoot)
 			} else {
-				fmt.Fprintf(errOut, "ps2build: cannot read %s/versions.yaml: %v\n", sdkRoot, err)
+				// err already names the file's path, from os.ReadFile or from versions.Load's parse error.
+				fmt.Fprintf(errOut, "ps2build: cannot read versions.yaml: %v\n", err)
 			}
 			return nil
 		}

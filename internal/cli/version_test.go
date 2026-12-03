@@ -113,7 +113,31 @@ func TestVersion_UnreadableVersionsYAML(t *testing.T) {
 	if out != versionHeader {
 		t.Errorf("stdout = %q, want %q", out, versionHeader)
 	}
-	if !strings.HasPrefix(errOut, "ps2build: cannot read "+root+"/versions.yaml: ") {
+	want := "ps2build: cannot read versions.yaml: parsing " + root + "/versions.yaml: "
+	if !strings.HasPrefix(errOut, want) || strings.Count(errOut, "\n") != 1 {
+		t.Errorf("stderr = %q, want one line starting %q", errOut, want)
+	}
+	if n := strings.Count(errOut, root); n != 1 {
+		t.Errorf("stderr = %q names the sdk root %d times, want once", errOut, n)
+	}
+}
+
+func TestVersion_VersionsYAMLNotAFile(t *testing.T) {
+	root := versionSDK(t, "v1.0.0", "")
+	if err := os.Mkdir(filepath.Join(root, "versions.yaml"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, errOut, err := runCLI(t, "version")
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if out != versionHeader {
+		t.Errorf("stdout = %q, want %q", out, versionHeader)
+	}
+	if !strings.HasPrefix(errOut, "ps2build: cannot read versions.yaml: ") {
 		t.Errorf("stderr = %q, want the cannot-read message", errOut)
+	}
+	if n := strings.Count(errOut, root); n != 1 {
+		t.Errorf("stderr = %q names the sdk root %d times, want once", errOut, n)
 	}
 }
