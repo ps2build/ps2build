@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"sort"
 
 	"github.com/ps2build/ps2build/internal/utils"
@@ -22,6 +24,12 @@ var versionCmd = &cobra.Command{
 		sdkRoot := utils.DetectSDKRoot()
 		v, err := versions.Load(sdkRoot)
 		if err != nil {
+			errOut := cmd.ErrOrStderr()
+			if errors.Is(err, fs.ErrNotExist) {
+				fmt.Fprintf(errOut, "ps2build: no versions.yaml in %s; no installed components recorded\n", sdkRoot)
+			} else {
+				fmt.Fprintf(errOut, "ps2build: cannot read %s/versions.yaml: %v\n", sdkRoot, err)
+			}
 			return nil
 		}
 
@@ -36,7 +44,14 @@ var versionCmd = &cobra.Command{
 		}
 		sort.Strings(names)
 		for _, name := range names {
-			fmt.Fprintf(out, "  %-*s  %s\n", width, name, v.Components[name])
+			tag := v.Components[name]
+			// The ps2build row is the tag the last update recorded, which differs from the running executable
+			// when that was replaced by other means (a local build, a copy by hand).
+			if name == componentPS2Build && tag != version {
+				fmt.Fprintf(out, "  %-*s  %s  (recorded by the last update; this executable is %s)\n", width, name, tag, version)
+				continue
+			}
+			fmt.Fprintf(out, "  %-*s  %s\n", width, name, tag)
 		}
 		return nil
 	},
