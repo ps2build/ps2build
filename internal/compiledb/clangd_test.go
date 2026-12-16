@@ -28,8 +28,10 @@ func TestClangdConfig_PicksUpEEDefine(t *testing.T) {
 		},
 	}
 	got := ClangdConfig(g)
-	if !strings.Contains(got, "-D_EE") {
-		t.Errorf("ClangdConfig() missing -D_EE fallback:\n%s", got)
+	for _, want := range buildgraph.EEDefineFlags {
+		if !strings.Contains(got, want) {
+			t.Errorf("ClangdConfig() missing %s fallback:\n%s", want, got)
+		}
 	}
 }
 
@@ -43,8 +45,8 @@ func TestClangdConfig_PicksUpIOPDefine(t *testing.T) {
 	if !strings.Contains(got, "-D_IOP") {
 		t.Errorf("ClangdConfig() missing -D_IOP fallback:\n%s", got)
 	}
-	if strings.Contains(got, "-D_EE") {
-		t.Errorf("ClangdConfig() = %q, should not add -D_EE for an IOP-only project", got)
+	if strings.Contains(got, "-D_EE") || strings.Contains(got, "-DPS2") {
+		t.Errorf("ClangdConfig() = %q, should not add EE defines for an IOP-only project", got)
 	}
 }
 

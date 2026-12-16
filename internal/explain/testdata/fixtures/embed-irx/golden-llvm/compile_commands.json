@@ -41,6 +41,8 @@
       "-isystem",
       "<SDK>/llvm-toolchain/ee/mips64r5900el-ps2-elf/include",
       "-D_EE",
+      "-D__PS2__",
+      "-DPS2",
       "-G0",
       "-O2",
       "-Wall",

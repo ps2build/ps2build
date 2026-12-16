@@ -53,7 +53,7 @@ rule iop_ar
   description = AR(iop) $out
 
 build obj/custom/src/main.o: ee_cc <PROJECT_ROOT>/src/main.c
-  flags = -D_EE$ -G0$ -O3$ -Wall$ -ffunction-sections$ -gdwarf-2$ -gz$ -DMY_FEATURE=1$ -DDEBUG_LOGGING$ -I<SDK>/toolchain/ee/include$ -I<SDK>/packages/core/common/include$ -I<PROJECT_ROOT>/vendor/include$ -Wextra
+  flags = -D_EE$ -D__PS2__$ -DPS2$ -G0$ -O3$ -Wall$ -ffunction-sections$ -gdwarf-2$ -gz$ -DMY_FEATURE=1$ -DDEBUG_LOGGING$ -I<SDK>/toolchain/ee/include$ -I<SDK>/packages/core/common/include$ -I<PROJECT_ROOT>/vendor/include$ -Wextra
 build bin/custom.elf: ee_link obj/custom/src/main.o | <PROJECT_ROOT>/custom/linkfile
   linkfile = <PROJECT_ROOT>/custom/linkfile
   flags = -O3$ -Wl,--gc-sections$ -Wl,-zmax-page-size=128$ -nostartfiles$ -L<SDK>/toolchain/ee/lib$ -Wl,-Map=custom.map

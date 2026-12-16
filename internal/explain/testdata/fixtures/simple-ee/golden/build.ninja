@@ -53,7 +53,7 @@ rule iop_ar
   description = AR(iop) $out
 
 build obj/hello/src/main.o: ee_cc <PROJECT_ROOT>/src/main.c
-  flags = -D_EE$ -G0$ -O2$ -Wall$ -ffunction-sections$ -I<SDK>/toolchain/ee/include$ -I<SDK>/packages/core/common/include
+  flags = -D_EE$ -D__PS2__$ -DPS2$ -G0$ -O2$ -Wall$ -ffunction-sections$ -I<SDK>/toolchain/ee/include$ -I<SDK>/packages/core/common/include
 build obj/hello/hello.unstripped.elf: ee_link obj/hello/src/main.o | <SDK>/packages/core/startup/share/ee/linkfile
   linkfile = <SDK>/packages/core/startup/share/ee/linkfile
   flags = -O2$ -Wl,--gc-sections$ -Wl,-zmax-page-size=128$ -nostartfiles$ -L<SDK>/toolchain/ee/lib
