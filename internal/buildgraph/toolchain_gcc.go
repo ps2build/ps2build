@@ -3,6 +3,7 @@ package buildgraph
 import (
 	"os"
 	"path"
+	"slices"
 
 	"github.com/ps2build/ps2build/internal/utils"
 )
@@ -77,8 +78,8 @@ func (gccToolchain) EELinkTrailer() string { return "" }
 
 // -nostartfiles: crt0.o lives inside libstartup.a, not a toolchain startfile dir.
 // 128-byte segment alignment, as ps2sdk's Makefile.eeglobal; without it the first PT_LOAD is padded to file offset 0x10000.
-func (gccToolchain) EELinkFlags(opt string) []string {
-	return []string{opt, "-Wl,--gc-sections", "-Wl,-zmax-page-size=128", "-nostartfiles"}
+func (gccToolchain) EELinkFlags(opt []string) []string {
+	return append(slices.Clone(opt), "-Wl,--gc-sections", "-Wl,-zmax-page-size=128", "-nostartfiles")
 }
 
 func (gccToolchain) EELinkLibDirs() []string {
@@ -88,8 +89,8 @@ func (gccToolchain) EELinkLibDirs() []string {
 func (gccToolchain) EELinkExtra(ldflags []string, needsCXX bool) []string { return ldflags }
 
 // -nostdlib -dc -r: IOP modules are relocatable, not linked like normal executables.
-func (gccToolchain) IOPLinkFlags(opt string) []string {
-	return []string{opt, "-nostdlib", "-dc", "-r"}
+func (gccToolchain) IOPLinkFlags(opt []string) []string {
+	return append(slices.Clone(opt), "-nostdlib", "-dc", "-r")
 }
 
 func (gccToolchain) IOPLinkLibDirs() []string                 { return nil }

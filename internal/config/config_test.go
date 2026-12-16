@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -35,11 +36,11 @@ targets:
 	}
 
 	ApplyDefaults(cfg)
-	if cfg.Targets[0].Opt != "-O2" {
-		t.Errorf("ee target Opt = %q, want -O2", cfg.Targets[0].Opt)
+	if got := cfg.Targets[0].OptFlags(); !slices.Equal(got, []string{"-O2"}) {
+		t.Errorf("ee target OptFlags() = %q, want [-O2]", got)
 	}
-	if cfg.Targets[1].Opt != "-Os" {
-		t.Errorf("iop target Opt = %q, want -Os", cfg.Targets[1].Opt)
+	if got := cfg.Targets[1].OptFlags(); !slices.Equal(got, []string{"-Os"}) {
+		t.Errorf("iop target OptFlags() = %q, want [-Os]", got)
 	}
 
 	if err := Validate(cfg); err != nil {

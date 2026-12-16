@@ -45,7 +45,7 @@ type Target struct {
 	Headers     []string `yaml:"headers,omitempty" jsonschema:"description=Names of installed packages (under <sdk>/packages) whose include directories should reach this target's compile step - headers only, no -L/-l. Also accepts the name of an ee_lib/iop_lib target, whether defined in this same file or in another member of the same ps2workspace.yaml. Valid on every target type, including ee_lib/iop_lib, which can't use libs (a static library isn't linked) but can still need another package's headers to compile against"`
 
 	Linkfile string `yaml:"linkfile,omitempty" jsonschema:"description=Override the default linker script. Defaults to the linker script shipped in the startup package. ee/iop targets only"`
-	Opt      string `yaml:"opt,omitempty" jsonschema:"description=Override the optimization flag. Defaults to -O2 (ee) or -Os (iop)"`
+	Opt      string `yaml:"opt,omitempty" jsonschema:"description=Optimization level: 0\\, 1\\, 2\\, 3\\, s\\, z or g. Defaults to 2 (ee) or s (iop). The old form\\, such as -O2\\, works and gives a warning. Put other compiler flags in cflags and other linker flags in ldflags"`
 	Debug    bool   `yaml:"debug,omitempty" jsonschema:"description=Add -gdwarf-2 -gz debug info flags to the compile command"`
 
 	EmbedIRX  []string `yaml:"embed_irx,omitempty" jsonschema:"description=EE targets only. Names of iop/ee targets in this same file (or installed packages exposing a driver artifact) to embed as C byte arrays via bin2c and link into this EE binary. An entry may be 'name' or 'name:symbol' - the latter generates <symbol>_irx/size_<symbol>_irx instead of the default <name>_irx/size_<name>_irx, for matching hand-picked symbol names a ported application's own source already expects."`
@@ -63,7 +63,7 @@ func ParseEmbedIRXEntry(entry string) (resolveName, symbolName string) {
 	return entry, entry
 }
 
-// Load reads the ps2.yaml at path. Unknown keys are ignored with a warning on stderr.
+// Load reads the ps2.yaml at path. Unknown keys and old opt values give a warning on stderr.
 func Load(path string) (*Config, error) {
 	cfg, warnings, err := LoadWithWarnings(path)
 	if err == nil {
@@ -72,7 +72,7 @@ func Load(path string) (*Config, error) {
 	return cfg, err
 }
 
-// LoadWithWarnings is Load, but returns the unknown-key warnings instead of printing them.
+// LoadWithWarnings is Load, but returns the warnings instead of printing them.
 func LoadWithWarnings(path string) (*Config, []string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -87,6 +87,18 @@ func LoadWithWarnings(path string) (*Config, []string, error) {
 	if err := CheckSchemaVersion(path, cfg.SchemaVersion); err != nil {
 		return nil, nil, err
 	}
+
+	for _, t := range cfg.Targets {
+		_, w, err := parseOpt(t.Opt)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s: target %q: %w", path, t.Name, err)
+		}
+
+		if w != "" {
+			warnings = append(warnings, fmt.Sprintf("%s: target %q: %s", path, t.Name, w))
+		}
+	}
+
 	return &cfg, warnings, nil
 }
 
@@ -110,9 +122,9 @@ func ApplyDefaults(cfg *Config) {
 		if t.Opt == "" {
 			switch t.Type {
 			case TargetEE, TargetEELib:
-				t.Opt = "-O2"
+				t.Opt = "2"
 			case TargetIOP, TargetIOPLib:
-				t.Opt = "-Os"
+				t.Opt = "s"
 			}
 		}
 	}

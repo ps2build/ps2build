@@ -146,6 +146,39 @@ func TestIOPLinkFlags(t *testing.T) {
 	}
 }
 
+func TestOptFlagsAreSeparateArguments(t *testing.T) {
+	test.SetupCommonIncludeDir()
+
+	target := config.Target{Opt: "-O2 -flto"}
+	g := testGraph()
+
+	for name, flags := range map[string][]string{
+		"ee compile":  eeCompileFlags(g, target, testProjectRoot, nil),
+		"iop compile": iopCompileFlags(g, target, testProjectRoot, nil),
+		"ee link":     eeLinkFlags(g, target, nil, false),
+		"iop link":    iopLinkFlags(g, target, nil),
+	} {
+		if slices.Contains(flags, "-O2 -flto") {
+			t.Errorf("%s flags = %q, want -O2 and -flto as separate arguments", name, flags)
+		}
+		if !slices.Contains(flags, "-O2") || !slices.Contains(flags, "-flto") {
+			t.Errorf("%s flags = %q, want them to contain -O2 and -flto", name, flags)
+		}
+	}
+}
+
+func TestLLVMLinkFlagsIgnoreOpt(t *testing.T) {
+	tc := newTestLLVM(t)
+	opt := []string{"-O3", "-flto"}
+
+	if got, want := tc.EELinkFlags(opt), tc.EELinkFlags(nil); !slices.Equal(got, want) {
+		t.Errorf("llvm EELinkFlags(%q) = %q, want %q", opt, got, want)
+	}
+	if got, want := tc.IOPLinkFlags(opt), tc.IOPLinkFlags(nil); !slices.Equal(got, want) {
+		t.Errorf("llvm IOPLinkFlags(%q) = %q, want %q", opt, got, want)
+	}
+}
+
 func TestIOPStripFlags(t *testing.T) {
 	got := iopStripFlags()
 	want := []string{

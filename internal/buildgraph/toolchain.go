@@ -109,11 +109,11 @@ type Toolchain interface {
 	// EELinkTrailer is appended to the EE link command after the target's libraries.
 	EELinkTrailer() string
 
-	EELinkFlags(opt string) []string
+	EELinkFlags(opt []string) []string
 	EELinkLibDirs() []string
 	EELinkExtra(ldflags []string, needsCXX bool) []string
 
-	IOPLinkFlags(opt string) []string
+	IOPLinkFlags(opt []string) []string
 	IOPLinkLibDirs() []string
 	IOPLinkExtra(ldflags []string) []string
 
