@@ -28,9 +28,14 @@ var (
 	iopLD = "mipsel-none-elf-ld"
 )
 
+// EEDefineFlags are the predefined macros of every EE C and C++ compile.
+// Ports such as SDL2 identify the PS2 by PS2 or __PS2__. The SDK CMake toolchain files define the same macros.
+var EEDefineFlags = []string{"-D_EE", "-D__PS2__", "-DPS2"}
+
 func eeCompileFlags(g *Graph, t config.Target, projectRoot string, pkgIncludeDirs []string) []string {
 	tc := g.Toolchain
-	flags := append(append([]string{}, tc.EECompileArgs()...), "-D_EE", "-G0")
+	flags := append(append([]string{}, tc.EECompileArgs()...), EEDefineFlags...)
+	flags = append(flags, "-G0")
 	flags = append(flags, t.OptFlags()...)
 	flags = append(flags, "-Wall", "-ffunction-sections")
 	if t.Debug {
