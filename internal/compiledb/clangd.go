@@ -29,7 +29,17 @@ func ClangdConfig(g *buildgraph.Graph) string {
 	b.WriteString("    - -fno-toplevel-reorder\n")
 	if define != "" {
 		b.WriteString("  Add:\n")
-		fmt.Fprintf(&b, "    - %s\n", define)
+		for _, f := range fallbackDefines(define) {
+			fmt.Fprintf(&b, "    - %s\n", f)
+		}
 	}
 	return b.String()
+}
+
+func fallbackDefines(define string) []string {
+	if define == "-D_EE" {
+		return buildgraph.EEDefineFlags
+	}
+
+	return []string{define}
 }

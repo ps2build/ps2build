@@ -263,6 +263,8 @@ const clangdTemplate = `CompileFlags:
     - -fno-toplevel-reorder
   Add:
     - -D_EE
+    - -D__PS2__
+    - -DPS2
 `
 
 func init() {

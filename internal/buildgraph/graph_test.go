@@ -28,7 +28,7 @@ func TestEECompileFlags(t *testing.T) {
 		{
 			name: "basics",
 			t:    config.Target{Opt: "-O2"},
-			want: []string{"-D_EE", "-G0", "-O2", "-Wall", "-I" + path.Join(utils.DetectSDKRoot(), "toolchain/ee/include"), "-I" + path.Join(utils.PackageRoot(), "core/common/include")},
+			want: []string{"-D_EE", "-D__PS2__", "-DPS2", "-G0", "-O2", "-Wall", "-I" + path.Join(utils.DetectSDKRoot(), "toolchain/ee/include"), "-I" + path.Join(utils.PackageRoot(), "core/common/include")},
 		},
 		{
 			name: "debug adds dwarf flags",

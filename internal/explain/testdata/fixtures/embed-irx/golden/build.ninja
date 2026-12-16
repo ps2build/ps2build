@@ -55,7 +55,7 @@ rule iop_ar
 build obj/helper/src/iop/helper.o: iop_cc <PROJECT_ROOT>/src/iop/helper.c
   flags = -D_IOP$ -fno-builtin$ -G0$ -Os$ -Wall$ -msoft-float$ -mno-explicit-relocs$ -I<SDK>/toolchain/iop/include$ -I<SDK>/packages/core/common/include
 build obj/main/src/ee/main.o: ee_cc <PROJECT_ROOT>/src/ee/main.c
-  flags = -D_EE$ -G0$ -O2$ -Wall$ -ffunction-sections$ -I<SDK>/toolchain/ee/include$ -I<SDK>/packages/core/common/include$ -I<OUT_DIR>/generated
+  flags = -D_EE$ -D__PS2__$ -DPS2$ -G0$ -O2$ -Wall$ -ffunction-sections$ -I<SDK>/toolchain/ee/include$ -I<SDK>/packages/core/common/include$ -I<OUT_DIR>/generated
 build obj/_embed/helper_irx.o: ee_cc <OUT_DIR>/generated/helper_irx.c
   flags = -D_EE$ -G0
 build obj/helper/helper.notiopmod.elf: iop_link obj/helper/src/iop/helper.o | <SDK>/packages/core/startup/share/iop/linkfile

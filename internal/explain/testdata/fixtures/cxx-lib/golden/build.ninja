@@ -53,9 +53,9 @@ rule iop_ar
   description = AR(iop) $out
 
 build obj/greeter/src/lib/greeter.o: ee_cxx <PROJECT_ROOT>/src/lib/greeter.cpp
-  flags = -D_EE$ -G0$ -O2$ -Wall$ -ffunction-sections$ -I<SDK>/toolchain/ee/include$ -I<SDK>/packages/core/common/include
+  flags = -D_EE$ -D__PS2__$ -DPS2$ -G0$ -O2$ -Wall$ -ffunction-sections$ -I<SDK>/toolchain/ee/include$ -I<SDK>/packages/core/common/include
 build obj/main/src/ee/main.o: ee_cc <PROJECT_ROOT>/src/ee/main.c
-  flags = -D_EE$ -G0$ -O2$ -Wall$ -ffunction-sections$ -I<SDK>/toolchain/ee/include$ -I<SDK>/packages/core/common/include
+  flags = -D_EE$ -D__PS2__$ -DPS2$ -G0$ -O2$ -Wall$ -ffunction-sections$ -I<SDK>/toolchain/ee/include$ -I<SDK>/packages/core/common/include
 build lib/libgreeter.a: ee_ar obj/greeter/src/lib/greeter.o
 build obj/main/main.unstripped.elf: ee_link_cxx obj/main/src/ee/main.o | <SDK>/packages/core/startup/share/ee/linkfile lib/libgreeter.a
   linkfile = <SDK>/packages/core/startup/share/ee/linkfile
