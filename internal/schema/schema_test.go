@@ -87,3 +87,42 @@ func TestGenerateHasSchemaVersion(t *testing.T) {
 		t.Error("schema_version must stay optional: a missing one means 1")
 	}
 }
+
+func TestOptAcceptsNumbersAndStrings(t *testing.T) {
+	data, err := json.Marshal(Generate())
+	if err != nil {
+		t.Fatalf("marshaling schema: %v", err)
+	}
+
+	var doc struct {
+		Defs map[string]struct {
+			Properties map[string]struct {
+				Type  string `json:"type"`
+				AnyOf []struct {
+					Type    string   `json:"type"`
+					Minimum *float64 `json:"minimum"`
+					Maximum *float64 `json:"maximum"`
+				} `json:"anyOf"`
+			} `json:"properties"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("schema is not valid JSON: %v", err)
+	}
+
+	opt := doc.Defs["Target"].Properties["opt"]
+	if opt.Type != "" {
+		t.Errorf("opt type = %q, want no type beside anyOf", opt.Type)
+	}
+	if len(opt.AnyOf) != 2 {
+		t.Fatalf("opt anyOf = %+v, want an integer and a string", opt.AnyOf)
+	}
+
+	n, str := opt.AnyOf[0], opt.AnyOf[1]
+	if n.Type != "integer" || n.Minimum == nil || *n.Minimum != 0 || n.Maximum == nil || *n.Maximum != 3 {
+		t.Errorf("opt anyOf[0] = %+v, want an integer from 0 to 3", n)
+	}
+	if str.Type != "string" {
+		t.Errorf("opt anyOf[1] type = %q, want string", str.Type)
+	}
+}

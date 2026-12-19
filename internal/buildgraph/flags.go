@@ -35,7 +35,9 @@ var EEDefineFlags = []string{"-D_EE", "-D__PS2__", "-DPS2"}
 func eeCompileFlags(g *Graph, t config.Target, projectRoot string, pkgIncludeDirs []string) []string {
 	tc := g.Toolchain
 	flags := append(append([]string{}, tc.EECompileArgs()...), EEDefineFlags...)
-	flags = append(flags, "-G0", t.Opt, "-Wall", "-ffunction-sections")
+	flags = append(flags, "-G0")
+	flags = append(flags, t.OptFlags()...)
+	flags = append(flags, "-Wall", "-ffunction-sections")
 	if t.Debug {
 		flags = append(flags, "-gdwarf-2", "-gz")
 	}
@@ -59,7 +61,9 @@ func eeCompileFlags(g *Graph, t config.Target, projectRoot string, pkgIncludeDir
 
 func iopCompileFlags(g *Graph, t config.Target, projectRoot string, pkgIncludeDirs []string) []string {
 	tc := g.Toolchain
-	flags := append(append([]string{}, tc.IOPCompileArgs()...), "-D_IOP", "-fno-builtin", "-G0", t.Opt, "-Wall")
+	flags := append(append([]string{}, tc.IOPCompileArgs()...), "-D_IOP", "-fno-builtin", "-G0")
+	flags = append(flags, t.OptFlags()...)
+	flags = append(flags, "-Wall")
 	flags = append(flags, tc.IOPCodegenFlags()...)
 	if t.Debug {
 		flags = append(flags, "-gdwarf-2", "-gz")
@@ -84,7 +88,7 @@ func iopCompileFlags(g *Graph, t config.Target, projectRoot string, pkgIncludeDi
 
 func eeLinkFlags(g *Graph, t config.Target, extraLibDirs []string, needsCXX bool) []string {
 	tc := g.Toolchain
-	flags := tc.EELinkFlags(t.Opt)
+	flags := tc.EELinkFlags(t.OptFlags())
 	for _, dir := range extraLibDirs {
 		flags = append(flags, "-L"+dir)
 	}
@@ -119,7 +123,7 @@ func defaultEELibDirs() []string {
 
 func iopLinkFlags(g *Graph, t config.Target, extraLibDirs []string) []string {
 	tc := g.Toolchain
-	flags := tc.IOPLinkFlags(t.Opt)
+	flags := tc.IOPLinkFlags(t.OptFlags())
 	for _, dir := range extraLibDirs {
 		flags = append(flags, "-L"+dir)
 	}
