@@ -181,7 +181,21 @@ func updateOne(sdkRoot string, c component, previousTag, version string, check, 
 	return result, nil
 }
 
+// fetchRelease resolves a release of `repo`. It fails if an asset is not a download of that release.
 func fetchRelease(repo, version string) (releaseInfo, error) {
+	rel, err := resolveRelease(repo, version)
+	if err != nil {
+		return releaseInfo{}, err
+	}
+
+	if err := rel.checkAssetURLs(repo); err != nil {
+		return releaseInfo{}, err
+	}
+
+	return rel, nil
+}
+
+func resolveRelease(repo, version string) (releaseInfo, error) {
 	var url string
 	if version == "" || version == "latest" {
 		if rel, ok := latestFromManifest(repo); ok {

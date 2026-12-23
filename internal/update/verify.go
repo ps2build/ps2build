@@ -11,6 +11,19 @@ import (
 
 const sha256Prefix = "sha256:"
 
+// checkAssetURLs makes sure that each asset is a download of this release on github.com. The release manifest supplies
+// both the URL and the SHA-256, so the SHA-256 alone does not show that `repo` published the file.
+func (rel releaseInfo) checkAssetURLs(repo string) error {
+	for _, a := range rel.Assets {
+		want := fmt.Sprintf("https://github.com/%s/releases/download/%s/%s", repo, rel.TagName, a.Name)
+		if a.BrowserDownloadURL != want {
+			return fmt.Errorf("refusing to download %s from %q: the release publishes it at %q", a.Name, a.BrowserDownloadURL, want)
+		}
+	}
+
+	return nil
+}
+
 // expectedSHA256 returns the SHA-256 that the release publishes for the asset, as lowercase hex.
 func (a releaseAsset) expectedSHA256() (string, error) {
 	sum, ok := strings.CutPrefix(strings.ToLower(a.Digest), sha256Prefix)

@@ -2,6 +2,7 @@ package update
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -46,6 +47,56 @@ func TestApplyLayer_RefusesAssetWithoutHash(t *testing.T) {
 		if exists(root, "packages/core/a.h") {
 			t.Errorf("digest %q: an unverified asset was installed", digest)
 		}
+	}
+}
+
+func TestCheckAssetURLs(t *testing.T) {
+	const good = "https://github.com/ps2build/tools/releases/download/v1.0.0/tools.zip"
+	tests := []struct {
+		name, tag, asset, url string
+		ok                    bool
+	}{
+		{"release download", "v1.0.0", "tools.zip", good, true},
+		{"other host", "v1.0.0", "tools.zip", "https://example.com/ps2build/tools/releases/download/v1.0.0/tools.zip", false},
+		{"host prefix", "v1.0.0", "tools.zip", "https://github.com.example.com/ps2build/tools/releases/download/v1.0.0/tools.zip", false},
+		{"user info", "v1.0.0", "tools.zip", "https://github.com@example.com/ps2build/tools/releases/download/v1.0.0/tools.zip", false},
+		{"plain http", "v1.0.0", "tools.zip", "http://github.com/ps2build/tools/releases/download/v1.0.0/tools.zip", false},
+		{"other owner", "v1.0.0", "tools.zip", "https://github.com/someone/tools/releases/download/v1.0.0/tools.zip", false},
+		{"other repository", "v1.0.0", "tools.zip", "https://github.com/ps2build/vcl/releases/download/v1.0.0/tools.zip", false},
+		{"other tag", "v1.1.0", "tools.zip", good, false},
+		{"other file", "v1.0.0", "vcl.zip", good, false},
+		{"empty", "v1.0.0", "tools.zip", "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rel := releaseInfo{TagName: tt.tag, Assets: []releaseAsset{{Name: tt.asset, BrowserDownloadURL: tt.url}}}
+			if err := rel.checkAssetURLs("ps2build/tools"); (err == nil) != tt.ok {
+				t.Errorf("checkAssetURLs = %v, want ok %v", err, tt.ok)
+			}
+		})
+	}
+}
+
+func TestFetchRelease_RefusesManifestURLOutsideTheRelease(t *testing.T) {
+	manifestOnce.Do(func() {})
+	saved := manifestData
+	t.Cleanup(func() { manifestData = saved })
+
+	const body = `{"version":1,"components":{"tools":{"tag":"v1.0.0","assets":[{"name":"tools.zip","url":%q,"sha256":"00"}]}}}`
+	load := func(url string) error {
+		manifestData = manifestFile{}
+		if err := json.Unmarshal(fmt.Appendf(nil, body, url), &manifestData); err != nil {
+			t.Fatal(err)
+		}
+		_, err := fetchRelease("ps2build/tools", "latest")
+		return err
+	}
+
+	if err := load("https://github.com/ps2build/tools/releases/download/v1.0.0/tools.zip"); err != nil {
+		t.Errorf("fetchRelease = %v, want the release accepted", err)
+	}
+	if err := load("https://example.com/tools.zip"); err == nil || !strings.Contains(err.Error(), "refusing to download") {
+		t.Errorf("fetchRelease = %v, want the URL refused", err)
 	}
 }
 
